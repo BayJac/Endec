@@ -9,49 +9,136 @@ from . import __version__
 from .fileio import write_file
 from .formats import FORMATS
 
+_CONVERSION_USAGE = "FORMAT [TEXTE | -i FICHIER] [-o FICHIER] [-f]"
+
+_FORMAT_DESCRIPTIONS = {
+    "ascii": "codes ASCII décimaux de 0 à 127",
+    "uu": "UUencoding avec en-tête et lignes de données",
+    "xx": "XXencoding avec son alphabet de 64 symboles",
+    "base64": "Base64 standard (RFC 4648)",
+    "base85": "Base85 avec l'alphabet RFC 1924",
+    "ascii85": "Ascii85 brut, avec prise en charge d'Adobe et PDF en lecture",
+    "binhex": "BinHex 4.0, data fork Macintosh avec contrôle CRC",
+}
+
+_GLOBAL_EXAMPLES = """\
+Exemples
+  endec encode base64 "Hello World"
+  endec decode base64 "SGVsbG8gV29ybGQ="
+  endec encode uu -i entree.bin -o sortie.uu
+  endec encode xx -i entree.bin | endec decode xx -o copie.bin
+
+Aide détaillée
+  endec encode --help
+  endec decode --help
+
+Codes de retour
+  0  succès
+  1  données invalides ou erreur d'entrée/sortie (diagnostic sur stderr)
+  2  syntaxe de commande invalide (diagnostic sur stderr)"""
+
+_SOURCE_HELP = """\
+Entrée et sortie
+  Choisissez TEXTE ou -i. Sans source, EnDec lit stdin.
+  Placez -- avant un TEXTE qui commence par un tiret.
+  La sortie est binaire. Sans -o, EnDec écrit sur stdout."""
+
+_ENCODE_EXAMPLES = """\
+Exemples
+  endec encode ascii "ZETA"
+  endec encode uu -i entree.bin -o sortie.uu
+  endec encode base64 -i - -o -"""
+
+_DECODE_HELP = """\
+Pour les formats à en-tête, choisissez la destination avec -o.
+BinHex restitue le data fork. Les ressources Macintosh sont vérifiées puis
+écartées.
+
+Exemples
+  endec decode base64 "SGVsbG8gV29ybGQ="
+  endec decode binhex -i entree.hqx -o sortie.bin
+  endec decode xx -i - -o copie.bin"""
+
+
+def _add_help(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "-h", "--help", action="help", help="afficher cette aide"
+    )
+
 
 def build_parser() -> argparse.ArgumentParser:
     """Déclare les commandes, les formats et les options de la CLI."""
+    formats_help = "\n".join(
+        f"  {name:<8} {_FORMAT_DESCRIPTIONS.get(name, '')}" for name in FORMATS
+    )
     parser = argparse.ArgumentParser(
         prog="endec",
         usage=(
-            "%(prog)s {--help,--version,--list}\n"
-            "       %(prog)s {encode,decode} ..."
+            "%(prog)s {-h,--help,--version,--list}\n"
+            f"       %(prog)s {{encode,decode}} {_CONVERSION_USAGE}"
         ),
-        description="Encode et décode des données.",
+        description="Encode et décode du texte, des fichiers et des flux.",
+        epilog=f"Formats\n{formats_help}\n\n{_GLOBAL_EXAMPLES}",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
         allow_abbrev=False,
+        add_help=False,
     )
+    _add_help(parser)
     parser.add_argument(
         "--list",
         action="store_true",
-        help="afficher les noms des formats, un par ligne",
+        help="afficher uniquement les identifiants de formats, un par ligne",
     )
     parser.add_argument(
-        "--version", action="version", version=f"%(prog)s {__version__}"
+        "--version",
+        action="version",
+        version=f"%(prog)s {__version__}",
+        help="afficher la version d'EnDec",
     )
 
     commands = parser.add_subparsers(
-        dest="operation", metavar="{encode,decode}"
+        prog=parser.prog,
+        dest="operation",
+        title="Commandes",
+        metavar="COMMANDE",
     )
-    for operation, description in (
-        ("encode", "encoder des données"),
-        ("decode", "décoder des données"),
+    for operation, description, text_help, details in (
+        (
+            "encode",
+            "encoder des données",
+            "texte converti en UTF-8 avant encodage",
+            _ENCODE_EXAMPLES,
+        ),
+        (
+            "decode",
+            "décoder des données",
+            "texte ASCII dans le format encodé choisi",
+            _DECODE_HELP,
+        ),
     ):
         command = commands.add_parser(
             operation,
+            usage=f"%(prog)s {_CONVERSION_USAGE}",
             description=f"{description.capitalize()}.",
             help=description,
+            epilog=f"{_SOURCE_HELP}\n\n{details}",
+            formatter_class=argparse.RawDescriptionHelpFormatter,
             allow_abbrev=False,
+            add_help=False,
         )
+        _add_help(command)
         command.add_argument(
-            "format", choices=FORMATS, help="format à utiliser"
+            "format",
+            choices=FORMATS,
+            metavar="FORMAT",
+            help=f"format à utiliser parmi {', '.join(FORMATS)}",
         )
         source = command.add_mutually_exclusive_group()
         source.add_argument(
             "text",
             nargs="?",
             metavar="TEXTE",
-            help="données littérales (stdin par défaut)",
+            help=text_help,
         )
         source.add_argument(
             "-i",
@@ -63,7 +150,7 @@ def build_parser() -> argparse.ArgumentParser:
             "-o",
             "--output",
             metavar="FICHIER",
-            help="fichier de sortie (- pour stdout, par défaut)",
+            help="fichier de sortie (- pour stdout)",
         )
         command.add_argument(
             "-f",

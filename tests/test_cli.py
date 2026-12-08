@@ -14,6 +14,7 @@ import endec
 from endec import __version__
 from endec.binhex import BinHexMetadata, encode_binhex, read_binhex
 from endec.cli import main
+from endec.formats import FORMATS
 from endec.uu_xx import encode_uu, encode_xx
 
 
@@ -56,17 +57,46 @@ class CliTests(unittest.TestCase):
     def test_help(self) -> None:
         status, stdout, stderr = self.invoke("--help")
         self.assertEqual(status, 0)
-        for token in (b"encode", b"decode", b"--list", b"--version"):
-            self.assertIn(token, stdout)
+        help_text = stdout.decode("utf-8")
+        for token in (
+            "--list",
+            "--version",
+            "endec encode --help",
+            "endec decode --help",
+            " | endec decode xx ",
+            "Codes de retour",
+        ):
+            self.assertIn(token, help_text)
+        for name in FORMATS:
+            self.assertRegex(help_text, rf"(?m)^  {name} +\S")
+        self.assertEqual(self.invoke("-h"), (0, stdout, ""))
         self.assertEqual(stderr, "")
 
     def test_help_for_each_operation(self) -> None:
         for operation in ("encode", "decode"):
             with self.subTest(operation=operation):
-                status, stdout, stderr = self.invoke(operation, "--help")
+                result = self.invoke(operation, "--help")
+                status, stdout, stderr = result
                 self.assertEqual(status, 0)
-                for token in (b"base64", b"--input", b"--output", b"--force"):
-                    self.assertIn(token, stdout)
+                help_text = stdout.decode("utf-8")
+                usage = help_text.splitlines()[0]
+                self.assertIn(f"endec {operation} FORMAT", usage)
+                self.assertIn("[TEXTE | -i FICHIER]", usage)
+                self.assertNotIn("{encode,decode}", usage)
+                for token in (
+                    *FORMATS,
+                    "--input",
+                    "--output",
+                    "--force",
+                    "stdin",
+                    "stdout",
+                    "Placez -- avant un TEXTE",
+                    "Exemples",
+                ):
+                    self.assertIn(token, help_text)
+                if operation == "decode":
+                    self.assertIn("data fork", help_text)
+                self.assertEqual(self.invoke(operation, "-h"), result)
                 self.assertEqual(stderr, "")
 
     def test_invalid_syntax(self) -> None:

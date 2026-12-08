@@ -32,9 +32,12 @@ endec encode --help
 endec decode --help
 ```
 
-`--list` affiche les sept identifiants acceptés, un par ligne. Les exemples
-suivants encodent un argument texte, décodent un argument Base64 et affichent
-les codes décimaux d'un mot.
+`--help` décrit les sept formats et présente des exemples. L'aide de chaque
+sous-commande détaille les sources et destinations acceptées. `--list`
+affiche uniquement les identifiants des formats, un par ligne.
+
+Les exemples suivants encodent un argument texte, décodent un argument
+Base64 et affichent les codes décimaux d'un mot.
 
 ```console
 endec encode base64 "Hello World"
