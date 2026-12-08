@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "endec"
+description = "Outil en ligne de commande pour encoder et décoder des données"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+dynamic = ["version"]
+
+[project.scripts]
+endec = "endec.cli:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "endec.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
