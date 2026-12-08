@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,8 +7,20 @@ name = "endec"
 description = "Outil en ligne de commande pour encoder et décoder des données"
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = []
 dynamic = ["version"]
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+Repository = "https://github.com/BayJac/Endec"
+Issues = "https://github.com/BayJac/Endec/issues"
 
 [project.scripts]
 endec = "endec.cli:main"

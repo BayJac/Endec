@@ -3,8 +3,10 @@
 import argparse
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from . import __version__
+from .fileio import write_file
 from .formats import FORMATS
 
 
@@ -49,31 +51,31 @@ def build_parser() -> argparse.ArgumentParser:
             "text",
             nargs="?",
             metavar="TEXTE",
-            help="données littérales (stdin prévu si la source est omise)",
+            help="données littérales (stdin par défaut)",
         )
         source.add_argument(
             "-i",
             "--input",
             metavar="FICHIER",
-            help="fichier source ou stdin (-), prévu en phase 4",
+            help="fichier source (- pour stdin)",
         )
         command.add_argument(
             "-o",
             "--output",
             metavar="FICHIER",
-            help="destination (- pour stdout, fichiers prévus en phase 4)",
+            help="fichier de sortie (- pour stdout, par défaut)",
         )
         command.add_argument(
             "-f",
             "--force",
             action="store_true",
-            help="autoriser le remplacement du fichier de sortie (phase 4)",
+            help="autoriser le remplacement du fichier de sortie",
         )
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Affiche les informations ou convertit les données littérales."""
+    """Affiche les informations ou convertit des octets."""
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -88,26 +90,42 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     operation = f"{args.operation} {args.format}"
     codec = FORMATS[args.format]
-    if codec is None:
-        print(f"endec : '{operation}' est indisponible.", file=sys.stderr)
-        return 1
+    source = None if args.input in (None, "-") else Path(args.input)
 
-    if args.text is None or args.output not in (None, "-"):
+    try:
+        if args.text is not None:
+            encoding = "utf-8" if args.operation == "encode" else "ascii"
+            data = args.text.encode(encoding)
+        elif source is None:
+            data = sys.stdin.buffer.read()
+        else:
+            data = source.read_bytes()
+
+        if args.operation == "decode":
+            result = codec.decode(data)
+        elif source is not None and codec.encode_with_name is not None:
+            result = codec.encode_with_name(data, source.name)
+        else:
+            result = codec.encode(data)
+
+        if args.output in (None, "-"):
+            sys.stdout.buffer.write(result)
+            sys.stdout.flush()
+        else:
+            write_file(Path(args.output), result, force=args.force)
+    except BrokenPipeError:
+        # Évite un nouvel essai de vidage du tampon à la sortie de Python.
+        try:
+            sys.stdout.close()
+        except BrokenPipeError:
+            pass
         print(
-            f"endec : '{operation}' : les fichiers et la lecture sur stdin "
-            "sont prévus en phase 4.",
+            f"endec : '{operation}' : flux fermé par le destinataire.",
             file=sys.stderr,
         )
         return 1
-
-    try:
-        if args.operation == "encode":
-            result = codec.encode(args.text.encode("utf-8"))
-        else:
-            result = codec.decode(args.text.encode("ascii"))
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         print(f"endec : '{operation}' : {error}", file=sys.stderr)
         return 1
 
-    sys.stdout.buffer.write(result)
     return 0

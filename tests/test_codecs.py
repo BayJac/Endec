@@ -59,7 +59,6 @@ class BaseCodecsTests(unittest.TestCase):
         }
         for format_name, pairs in vectors.items():
             codec = FORMATS[format_name]
-            assert codec is not None
             for raw, encoded in pairs:
                 with self.subTest(format_name=format_name, raw=raw):
                     self.assertEqual(codec.encode(raw), encoded)
@@ -67,15 +66,12 @@ class BaseCodecsTests(unittest.TestCase):
 
     def test_binary_round_trip(self) -> None:
         for format_name, codec in FORMATS.items():
-            if codec is None:
-                continue
             alphabet = range(128 if format_name == "ascii" else 256)
             for data in (b"", bytes(alphabet), b"\x00\x7f\x00"):
                 with self.subTest(format_name=format_name, size=len(data)):
                     self.assertEqual(codec.decode(codec.encode(data)), data)
 
         for codec in (FORMATS["base85"], FORMATS["ascii85"]):
-            assert codec is not None
             for size in range(1, 8):
                 data = b"\xff" * size
                 self.assertEqual(codec.decode(codec.encode(data)), data)
